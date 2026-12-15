@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6b60">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gastos da Reforma</title>
+<style>
+:root{--bg:#eef0ee;--card:#fff;--fg:#1b2422;--mut:#5c6966;--line:#d5dbd9;--ac:#0f6b60;--onac:#fff;--tape:#f2c230;--bad:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131817;--card:#1d2422;--fg:#eaf0ee;--mut:#9aa8a4;--line:#34403d;--ac:#4fc3b2;--onac:#06211d;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:9rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:5px solid var(--tape);padding:calc(.6rem + env(safe-area-inset-top)) 1rem .6rem}
+.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;max-width:40rem;margin:auto}
+.topo small{color:var(--mut)}
+#total{font-size:2.2rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#parcial{color:var(--mut);font-size:.85rem;min-height:1.2em}
+#menu{font-size:1.4rem;line-height:1;padding:.5rem .8rem}
+main{max-width:40rem;margin:auto;padding:.75rem 1rem calc(6.5rem + env(safe-area-inset-bottom))}
+.filtros{display:grid;grid-template-columns:1fr 9.5rem;gap:.5rem;margin-bottom:.75rem}
+input,textarea,select{display:block;width:100%;margin-top:.2rem;padding:.75rem;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px}
+.filtros input,.filtros select{margin:0}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+button{font:inherit;cursor:pointer;border-radius:10px;padding:.8rem 1rem;border:1px solid var(--line);background:var(--card);color:var(--fg);min-height:2.75rem}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:700}
+button.perigo{color:var(--bad)}
+button:disabled{opacity:.5}
+.mes{display:flex;justify-content:space-between;margin:1.1rem 0 .3rem;font-weight:700;text-transform:capitalize}
+.mes span:last-child{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
+.item{display:grid;grid-template-columns:1fr auto;gap:.1rem .75rem;width:100%;text-align:left;padding:.8rem .9rem;margin-bottom:.4rem;overflow-wrap:anywhere}
+.item b{font-weight:600}
+.item .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.item small{grid-column:1/-1;color:var(--mut)}
+.vazio{text-align:center;color:var(--mut);padding:2.5rem 1rem}
+#novo{position:fixed;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));z-index:6;padding:1rem 1.4rem;border-radius:999px;font-size:1.05rem;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#toast{position:fixed;left:1rem;right:1rem;bottom:calc(5rem + env(safe-area-inset-bottom));z-index:9;max-width:30rem;margin:auto;padding:.8rem 1rem;border-radius:10px;background:#222;color:#fff;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+dialog{border:0;padding:0;width:100%;max-width:32rem;max-height:92dvh;margin:auto auto 0;border-radius:18px 18px 0 0;background:var(--card);color:var(--fg)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form,.caixa{padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom))}
+dialog h2{font-size:1.1rem;margin:0 0 .8rem}
+label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:.7rem}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.4rem}
+.btns .pri{grid-column:1/-1}
+.rapidos{display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap}
+.rapidos button{padding:.4rem .8rem;min-height:0;font-size:.85rem}
+.lista-menu{display:grid;gap:.5rem;margin-bottom:1rem}
+@media(min-width:40rem){dialog{margin:auto;border-radius:18px}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <div><small>Total gasto</small><div id="total">R$ 0,00</div><div id="parcial"></div></div>
+    <button id="menu" type="button" aria-label="Menu">⋯</button>
+  </div>
+</header>
+
+<main>
+  <div class="filtros">
+    <input id="busca" type="search" placeholder="Buscar material ou observação" aria-label="Buscar">
+    <select id="mesSel" aria-label="Mês"></select>
+  </div>
+  <div id="lista"></div>
+</main>
+
+<button class="pri" id="novo" type="button">+ Novo gasto</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dForm">
+  <form id="form" method="dialog">
+    <h2 id="dTitulo">Novo gasto</h2>
+    <label>Valor (R$)<input id="valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required></label>
+    <label>Material<input id="material" list="materiais" maxlength="120" autocomplete="off" required></label>
+    <datalist id="materiais"></datalist>
+    <label>Data<input id="data" type="date" required>
+      <span class="rapidos"><button type="button" id="hoje">Hoje</button><button type="button" id="ontem">Ontem</button></span></label>
+    <label>Observação<textarea id="obs" rows="2" maxlength="500"></textarea></label>
+    <div class="btns">
+      <button class="pri" id="salvar" type="submit">Salvar gasto</button>
+      <button type="button" id="cancelar">Cancelar</button>
+      <button type="button" id="excluir" class="perigo" hidden>Excluir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dMenu">
+  <div class="caixa">
+    <h2>Menu</h2>
+    <div class="lista-menu">
+      <button type="button" id="atualizar">Atualizar lista</button>
+      <button type="button" id="xls">Exportar para Excel (lista mostrada)</button>
+    </div>
+    <h2>Conexão com o GitHub</h2>
+    <label>Usuário ou organização<input id="owner" autocomplete="off" autocapitalize="off"></label>
+    <label>Repositório<input id="repo" autocomplete="off" autocapitalize="off"></label>
+    <label>Token de acesso (só para lançar, editar ou excluir)<input id="token" type="password" autocomplete="off"></label>
+    <div class="btns">
+      <button class="pri" type="button" id="salvarCfg">Salvar conexão</button>
+      <button type="button" id="sair">Apagar token</button>
+      <button type="button" id="fechar">Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const ARQUIVO='dados.json';
+const $=id=>document.getElementById(id);
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const ler=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const gravar=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const dmy=d=>String(d).split('-').reverse().join('/');
+
+const noPages=location.hostname.endsWith('.github.io');
+const cfg={
+  owner:ler('reforma_owner')||(noPages?location.hostname.split('.')[0]:'digital-kpis'),
+  repo:ler('reforma_repo')||(noPages?(location.pathname.split('/').filter(Boolean)[0]||location.hostname):''),
+  token:ler('reforma_token')
+};
+for(const k in cfg)$(k).value=cfg[k];
+let itens=[],visiveis=[],editId=null,tt;
+
+function aviso(t){
+  const e=$('toast');e.textContent=t;e.classList.add('on');
+  clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),5000);
+}
+
+async function api(metodo,corpo){
+  const h={Accept:'application/vnd.github+json'};
+  if(cfg.token)h.Authorization='Bearer '+cfg.token;
+  const url=`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${ARQUIVO}`;
+  return fetch(url,{method:metodo,headers:h,cache:'no-store',body:corpo&&JSON.stringify(corpo)});
+}
+const erro=s=>new Error(
+  s===401?'Token inválido ou vencido.':
+  s===403||s===429?'Acesso negado ou limite do GitHub atingido. Confira o token.':
+  s===404?'Repositório não encontrado ou sem permissão.':'Erro do GitHub ('+s+').');
+
+async function baixar(){
+  const r=await api('GET');
+  if(r.status===404)return{lista:[],sha:undefined};
+  if(!r.ok)throw erro(r.status);
+  const j=await r.json();
+  const bytes=Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0));
+  return{lista:JSON.parse(new TextDecoder().decode(bytes)),sha:j.sha};
+}
+async function alterar(mudanca,descricao){
+  for(let t=0;t<4;t++){
+    const {lista,sha}=await baixar();
+    const nova=mudanca(lista);
+    const bytes=new TextEncoder().encode(JSON.stringify(nova,null,1));
+    let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
+    const r=await api('PUT',{message:descricao,content:btoa(bin),sha});
+    if(r.ok){itens=nova;montarMeses();desenhar();return}
+    if(r.status!==409&&r.status!==422)throw erro(r.status);
+    await new Promise(ok=>setTimeout(ok,700*(t+1)));
+  }
+  throw new Error('Não foi possível salvar. Tente novamente.');
+}
+
+function nomeMes(k){
+  const [a,m]=k.split('-').map(Number);
+  return new Date(a,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+}
+function montarMeses(){
+  const atual=$('mesSel').value;
+  const meses=[...new Set(itens.map(i=>String(i.data).slice(0,7)))].sort().reverse();
+  const op=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;return o};
+  $('mesSel').replaceChildren(op('','Todos os meses'),...meses.map(m=>op(m,nomeMes(m))));
+  $('mesSel').value=meses.includes(atual)?atual:'';
+  $('materiais').replaceChildren(...[...new Set(itens.map(i=>String(i.material).trim()))].sort().map(m=>op(m,'')));
+}
+
+function desenhar(){
+  const q=$('busca').value.trim().toLowerCase(),mes=$('mesSel').value;
+  visiveis=itens.filter(i=>(!mes||String(i.data).startsWith(mes))&&(!q||(i.material+' '+(i.obs||'')).toLowerCase().includes(q)))
+    .sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const soma=l=>l.reduce((t,i)=>t+(Number(i.valor)||0),0);
+  $('total').textContent=brl(soma(itens));
+  $('parcial').textContent=visiveis.length!==itens.length?`Mostrando ${visiveis.length} de ${itens.length}: ${brl(soma(visiveis))}`:'';
+  const blocos=[];let mesAtual='';
+  for(const i of visiveis){
+    const k=String(i.data).slice(0,7);
+    if(k!==mesAtual){
+      mesAtual=k;
+      const h=document.createElement('div');h.className='mes';
+      const n=document.createElement('span');n.textContent=nomeMes(k);
+      const s=document.createElement('span');s.textContent=brl(soma(visiveis.filter(x=>String(x.data).startsWith(k))));
+      h.append(n,s);blocos.push(h);
+    }
+    const b=document.createElement('button');b.type='button';b.className='item';
+    const el=(tag,t,c)=>{const e=document.createElement(tag);e.textContent=t;if(c)e.className=c;b.append(e)};
+    el('b',i.material);el('span',brl(Number(i.valor)||0),'v');
+    el('small',dmy(i.data)+(i.obs?' · '+i.obs:''));
+    b.onclick=()=>abrir(i);
+    blocos.push(b);
+  }
+  if(!blocos.length){
+    const v=document.createElement('div');v.className='vazio';
+    v.textContent=itens.length?'Nenhum gasto encontrado com esses filtros.':'Nenhum gasto lançado ainda. Toque em "+ Novo gasto".';
+    blocos.push(v);
+  }
+  $('lista').replaceChildren(...blocos);
+}
+
+async function carregar(){
+  if(!cfg.owner||!cfg.repo){aviso('Informe o repositório para começar.');$('dMenu').showModal();return}
+  try{itens=(await baixar()).lista;montarMeses();desenhar()}
+  catch(e){aviso(e.message);$('dMenu').showModal()}
+}
+
+function hojeISO(dias=0){const d=new Date();d.setDate(d.getDate()+dias);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+function abrir(g){
+  if(!cfg.token){aviso('Informe o token para lançar ou editar.');$('dMenu').showModal();return}
+  editId=g?g.id:null;
+  $('dTitulo').textContent=g?'Editar gasto':'Novo gasto';
+  $('valor').value=g?Number(g.valor).toFixed(2).replace('.',','):'';
+  $('material').value=g?g.material:'';
+  $('data').value=g?g.data:hojeISO();
+  $('obs').value=g?(g.obs||''):'';
+  $('excluir').hidden=!g;
+  $('dForm').showModal();
+  if(!g)$('valor').focus();
+}
+$('novo').onclick=()=>abrir(null);
+$('cancelar').onclick=()=>$('dForm').close();
+$('hoje').onclick=()=>$('data').value=hojeISO();
+$('ontem').onclick=()=>$('data').value=hojeISO(-1);
+
+$('form').onsubmit=async ev=>{
+  ev.preventDefault();
+  let v=$('valor').value.replace(/[R$\s]/g,'');
+  if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,'');
+  const gasto={id:editId||Date.now().toString(36)+Math.random().toString(36).slice(2,7),data:$('data').value,valor:Number(v),material:$('material').value.trim(),obs:$('obs').value.trim()};
+  if(!(gasto.valor>0)||!gasto.material||!gasto.data){aviso('Preencha valor, material e data.');return}
+  $('salvar').disabled=true;$('salvar').textContent='Salvando…';
+  try{
+    await alterar(l=>editId?l.map(g=>g.id===editId?gasto:g):[...l.filter(g=>g.id!==gasto.id),gasto],editId?'Edita gasto':'Adiciona gasto');
+    $('dForm').close();aviso(editId?'Gasto atualizado.':'Gasto adicionado.');
+  }catch(e){aviso(e.message)}
+  $('salvar').disabled=false;$('salvar').textContent='Salvar gasto';
+};
+$('excluir').onclick=async()=>{
+  if(!confirm('Excluir este gasto?'))return;
+  $('excluir').disabled=true;
+  try{await alterar(l=>l.filter(g=>g.id!==editId),'Exclui gasto');$('dForm').close();aviso('Gasto excluído.')}
+  catch(e){aviso(e.message)}
+  $('excluir').disabled=false;
+};
+
+$('menu').onclick=()=>$('dMenu').showModal();
+$('fechar').onclick=()=>$('dMenu').close();
+$('salvarCfg').onclick=()=>{
+  for(const k in cfg){cfg[k]=$(k).value.trim();gravar('reforma_'+k,cfg[k])}
+  $('dMenu').close();carregar();
+};
+$('sair').onclick=()=>{cfg.token='';$('token').value='';gravar('reforma_token','');aviso('Token apagado deste aparelho.')};
+$('atualizar').onclick=async()=>{$('dMenu').close();await carregar();aviso('Lista atualizada.')};
+$('busca').oninput=desenhar;
+$('mesSel').onchange=desenhar;
+
+$('xls').onclick=()=>{
+  if(!window.XLSX){aviso('Exportação indisponível. Recarregue a página.');return}
+  if(!visiveis.length){aviso('Não há gastos para exportar.');return}
+  const linhas=visiveis.map(i=>[dmy(i.data),Number(i.valor)||0,String(i.material),String(i.obs||'')]);
+  const total=linhas.reduce((t,l)=>t+l[1],0);
+  const ws=XLSX.utils.aoa_to_sheet([['Data','Valor','Material','Observação'],...linhas,['Total',total]]);
+  for(let l=2;l<=linhas.length+2;l++)ws['B'+l].z='"R$" #,##0.00';
+  ws['!cols']=[{wch:12},{wch:16},{wch:30},{wch:45}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Reforma');
+  XLSX.writeFile(wb,'gastos-reforma.xlsx');
+  $('dMenu').close();
+};
+
+carregar();
+</script>
+</body>
+</html>
